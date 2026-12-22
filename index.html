@@ -1,0 +1,736 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Man vs TEV1</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #1a1c1f;
+      color: #b0b6bf;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      overflow: hidden;
+      overscroll-behavior: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .shell {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      width: 100vw;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 5px 8px;
+      background: #23262a;
+      border-bottom: 1px solid #666d77;
+      flex-wrap: wrap;
+      z-index: 10;
+    }
+    .brand {
+      font-weight: 700;
+      font-size: 12px;
+      color: #d9a640;
+      letter-spacing: 0.04em;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    button, input, select {
+      font-family: inherit;
+      font-size: 11px;
+      border-radius: 0;
+      border: 1px solid #666d77;
+      background: #32363d;
+      color: #e6e9ed;
+      padding: 4px 7px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    input { user-select: text; -webkit-user-select: text; }
+    button, select { cursor: pointer; }
+    button:hover, select:hover { background: #3b5a73; border-color: #d9a640; color: #f2f5f8; }
+    button:active { background: #2d465a; border-color: #d9a640; color: #f2f5f8; }
+    button.primary { background: #3b5a73; border-color: #d9a640; color: #f2f5f8; font-weight: 700; }
+    button.primary:hover { background: #476c8a; }
+    button.warn { background: #4a3a22; border-color: #d9a640; color: #f0cf80; }
+    button.warn:hover { background: #5c482a; }
+    button.toggle-on { background: #3b5a73; border-color: #5fb86c; color: #a8e8b0; }
+    .stage {
+      flex: 1;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+      padding: 4px;
+      background: #141619;
+      touch-action: none;
+    }
+    #canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      background: #000;
+      border: 1px solid #666d77;
+      image-rendering: -moz-crisp-edges;
+      image-rendering: pixelated;
+      cursor: crosshair;
+      outline: none;
+      touch-action: none;
+    }
+
+    /* Mobile touch controls overlay (flat dark steel/gold raygui style) */
+    #touch-ui {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 15;
+    }
+    #touch-ui.hidden { display: none; }
+
+    #touch-look-zone {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 58%;
+      height: 100%;
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    #joy-base {
+      position: absolute;
+      left: 16px;
+      bottom: 18px;
+      width: 122px;
+      height: 122px;
+      background: rgba(35, 38, 42, 0.62);
+      border: 2px solid rgba(102, 109, 119, 0.85);
+      pointer-events: auto;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #joy-label {
+      position: absolute;
+      top: 4px;
+      left: 6px;
+      font-size: 9px;
+      color: rgba(176, 182, 191, 0.7);
+      pointer-events: none;
+    }
+    #joy-knob {
+      position: absolute;
+      width: 44px;
+      height: 44px;
+      background: rgba(59, 90, 115, 0.85);
+      border: 2px solid #d9a640;
+      transform: translate(0px, 0px);
+      pointer-events: none;
+    }
+
+    .t-cluster {
+      position: absolute;
+      right: 14px;
+      bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 18;
+    }
+    .t-row {
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+    }
+    .t-btn {
+      touch-action: none;
+      background: rgba(35, 38, 42, 0.78);
+      border: 1px solid #666d77;
+      color: #e6e9ed;
+      font-weight: 700;
+      font-size: 11px;
+      min-width: 42px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 8px;
+    }
+    .t-btn.pressed {
+      background: #3b5a73;
+      border-color: #d9a640;
+      color: #f2f5f8;
+    }
+    .t-btn.fire {
+      width: 82px;
+      height: 76px;
+      font-size: 14px;
+      background: rgba(164, 47, 53, 0.78);
+      border: 2px solid #d9a640;
+      color: #f2f5f8;
+    }
+    .t-btn.fire.pressed {
+      background: #c43a3e;
+      border-color: #fff;
+    }
+    .t-top-left {
+      position: absolute;
+      left: 12px;
+      top: 10px;
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+      z-index: 18;
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(16, 18, 22, 0.78);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+    }
+    .overlay.hidden { display: none; }
+    .modal {
+      width: min(420px, 94vw);
+      background: #23262a;
+      border: 1px solid #666d77;
+      padding: 0;
+    }
+    .modal-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #31353b;
+      border-bottom: 1px solid #666d77;
+      padding: 5px 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #e6e9ed;
+    }
+    .modal-body { padding: 12px; }
+    .modal p {
+      margin: 0 0 10px;
+      font-size: 12px;
+      color: #b0b6bf;
+      line-height: 1.4;
+    }
+    .row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 8px;
+      align-items: center;
+    }
+    .row input {
+      flex: 1;
+      text-transform: uppercase;
+      background: #16181b;
+      color: #e6e9ed;
+      font-weight: 700;
+    }
+    .room-box {
+      padding: 8px 10px;
+      background: #16181b;
+      border: 1px solid #666d77;
+      margin: 8px 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .room-code { font-size: 18px; font-weight: 700; color: #d9a640; }
+    .status-line { font-size: 12px; color: #5fb86c; min-height: 16px; margin-bottom: 6px; }
+    .status-line.err { color: #c43a3e; }
+    .loading {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: #1a1c1f;
+      z-index: 20;
+      font-size: 13px;
+      color: #e6e9ed;
+    }
+    .loading.hidden { display: none; }
+    .hint {
+      text-align: center;
+      padding: 4px 8px;
+      font-size: 11px;
+      color: #b0b6bf;
+      border-top: 1px solid #666d77;
+      background: #23262a;
+    }
+    .hidden { display: none !important; }
+    @media (max-width: 700px) {
+      .hint { display: none; }
+      #joy-base { width: 108px; height: 108px; left: 10px; bottom: 12px; }
+      #joy-knob { width: 40px; height: 40px; }
+      .t-cluster { right: 10px; bottom: 12px; gap: 6px; }
+      .t-btn { min-width: 38px; height: 34px; font-size: 10px; }
+      .t-btn.fire { width: 74px; height: 68px; font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="brand">MAN VS TEV1</div>
+      <div class="controls">
+        <select id="sel-res" title="Internal render resolution">
+          <option value="200x112">200x112</option>
+          <option value="320x180">320x180</option>
+          <option value="400x225" selected>400x225</option>
+          <option value="560x315">560x315</option>
+          <option value="800x450">800x450</option>
+        </select>
+        <button id="btn-touch" title="Toggle mobile touch controls">TOUCH</button>
+        <button id="btn-menu">MENU</button>
+        <button id="btn-duel">DUEL TEV1</button>
+        <button id="btn-new-ai" class="warn hidden" title="Spawn another AI opponent in Duel mode (up to 4)">+NEW AI (1/4)</button>
+        <button id="btn-watch">WATCH</button>
+        <button id="btn-pve" class="warn">PVE</button>
+        <button id="btn-pvp" class="primary">PVP</button>
+      </div>
+    </header>
+
+    <div class="stage">
+      <div id="loading" class="loading">
+        <div>Loading Man vs TEV1...</div>
+        <div id="loading-status" style="color:#b0b6bf;font-size:11px;">INIT</div>
+      </div>
+      <canvas id="canvas" width="800" height="450" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
+
+      <!-- Mobile Touch Controls -->
+      <div id="touch-ui" class="hidden">
+        <div id="touch-look-zone"></div>
+
+        <div class="t-top-left">
+          <div class="t-btn" data-action="8">MENU</div>
+          <div class="t-btn" data-action="6">MAP</div>
+          <div class="t-btn" data-action="7">RST</div>
+        </div>
+
+        <div id="joy-base">
+          <span id="joy-label">MOVE</span>
+          <div id="joy-knob"></div>
+        </div>
+
+        <div class="t-cluster">
+          <div class="t-row">
+            <div class="t-btn" data-action="3">1:PST</div>
+            <div class="t-btn" data-action="4">2:GL6</div>
+            <div class="t-btn" data-action="5">3:SMG</div>
+            <div class="t-btn" data-action="9">4:DB</div>
+          </div>
+          <div class="t-row" style="align-items:flex-end;">
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <div class="t-btn" data-action="1">JMP</div>
+              <div class="t-btn" data-action="2">RLD</div>
+            </div>
+            <div class="t-btn fire" id="btn-touch-fire">FIRE</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hint">
+      CLICK: LOCK MOUSE | WASD: MOVE | F/CLICK: FIRE | R: RELOAD | 1/2/3/4: GUN | V: VIEW | N: +NEW AI | BKSP: RESET | ESC: MENU
+    </div>
+  </div>
+
+  <div id="pvp-modal" class="overlay hidden">
+    <div class="modal">
+      <div class="modal-hdr">
+        <span>ONLINE 1V1 PVP</span>
+        <button id="btn-close-modal">X</button>
+      </div>
+      <div class="modal-body">
+        <p>Peer-to-peer WebRTC room. Host a game and share the code or link.</p>
+        <div class="row">
+          <button id="btn-host" class="primary" style="flex:1;">HOST ROOM</button>
+        </div>
+
+        <div id="host-info" class="hidden">
+          <div class="room-box">
+            <div>
+              <div style="font-size:10px;color:#b0b6bf;">ROOM CODE</div>
+              <div id="room-code" class="room-code">MVT-0000</div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:4px;">
+              <button id="btn-copy-code">COPY CODE</button>
+              <button id="btn-copy-link" class="warn">COPY LINK</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="font-size:11px;color:#b0b6bf;margin:8px 0 4px;">JOIN ROOM:</div>
+        <div class="row">
+          <input id="join-input" type="text" placeholder="MVT-XXXX" maxlength="16" autocomplete="off" />
+          <button id="btn-join" class="primary">JOIN</button>
+        </div>
+
+        <div id="net-status" class="status-line"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="peer_net.js"></script>
+  <script>
+    const canvas = document.getElementById("canvas");
+    const loadingEl = document.getElementById("loading");
+    const loadingStatus = document.getElementById("loading-status");
+    const modal = document.getElementById("pvp-modal");
+    const hostInfo = document.getElementById("host-info");
+    const roomCodeEl = document.getElementById("room-code");
+    const joinInput = document.getElementById("join-input");
+    const netStatusEl = document.getElementById("net-status");
+    const selRes = document.getElementById("sel-res");
+    const touchUi = document.getElementById("touch-ui");
+    const btnTouch = document.getElementById("btn-touch");
+    const btnNewAi = document.getElementById("btn-new-ai");
+    let duelAiCount = 1;
+
+    let ready = false;
+    let activeRoom = "";
+    const isTouchDevice = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0) ||
+                          (window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+    let touchEnabled = isTouchDevice;
+
+    function syncTouchUi() {
+      const mode = (ready && Module._wasm_get_mode) ? Module.ccall("wasm_get_mode", "number", [], []) : 0;
+      const inGame = ready && (mode !== 0);
+      const inDuel = ready && (mode === 2);
+      btnNewAi.classList.toggle("hidden", !inDuel);
+      if (inDuel && Module._wasm_get_duel_ai_count) {
+        const cnt = Module.ccall("wasm_get_duel_ai_count", "number", [], []);
+        if (cnt !== duelAiCount || btnNewAi.textContent.indexOf(cnt >= 4 ? "MAX" : cnt + "/4") < 0) {
+          duelAiCount = cnt;
+          if (duelAiCount >= 4) {
+            btnNewAi.textContent = "MAX 4 AIS";
+            btnNewAi.disabled = true;
+          } else {
+            btnNewAi.textContent = "+NEW AI (" + duelAiCount + "/4)";
+            btnNewAi.disabled = false;
+          }
+        }
+      }
+      const showOverlay = touchEnabled && inGame;
+      touchUi.classList.toggle("hidden", !showOverlay);
+      btnTouch.classList.toggle("toggle-on", touchEnabled);
+      if (ready && Module._wasm_set_touch_active) {
+        Module.ccall("wasm_set_touch_active", null, ["number"], [touchEnabled ? 1 : 0]);
+      }
+      if (!showOverlay && ready && Module._wasm_touch_move) {
+        Module.ccall("wasm_touch_move", null, ["number", "number", "number"], [0, 0, 0]);
+        Module.ccall("wasm_touch_fire", null, ["number"], [0]);
+      }
+    }
+    setInterval(() => {
+      if (ready) syncTouchUi();
+    }, 250);
+    btnTouch.addEventListener("click", () => {
+      touchEnabled = !touchEnabled;
+      syncTouchUi();
+    });
+
+    function showModal(show) {
+      modal.classList.toggle("hidden", !show);
+      if (show && document.pointerLockElement === canvas) {
+        document.exitPointerLock();
+      }
+    }
+
+    function setNetStatus(text, isErr) {
+      netStatusEl.textContent = text || "";
+      netStatusEl.classList.toggle("err", !!isErr);
+    }
+
+    function inviteUrl(code) {
+      const url = new URL(window.location.href);
+      url.searchParams.set("room", code);
+      return url.toString();
+    }
+
+    function applyResolution() {
+      if (!ready) return;
+      const [w, h] = selRes.value.split("x").map(Number);
+      if (w > 0 && h > 0) {
+        Module.ccall("wasm_set_resolution", null, ["number", "number"], [w, h]);
+      }
+      canvas.focus();
+    }
+
+    function startHost() {
+      if (!ready) return;
+      hostInfo.classList.remove("hidden");
+      setNetStatus("OPENING ROOM...", false);
+      Module.ccall("wasm_start_pvp_host", null, [], []);
+    }
+
+    function startJoin(codeRaw) {
+      if (!ready) return;
+      const code = window.RafNet.normalizeCode(codeRaw);
+      if (!code) {
+        setNetStatus("ENTER ROOM CODE", true);
+        return;
+      }
+      joinInput.value = code;
+      hostInfo.classList.add("hidden");
+      setNetStatus("JOINING " + code + "...", false);
+      Module.ccall("wasm_start_pvp_client", null, ["string"], [code]);
+    }
+
+    // ---- Virtual Joystick (left thumb) ----
+    const joyBase = document.getElementById("joy-base");
+    const joyKnob = document.getElementById("joy-knob");
+    let joyPointerId = null;
+
+    function updateJoystick(clientX, clientY) {
+      const rect = joyBase.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const maxR = rect.width * 0.36;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      joyKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+      const nx = Math.max(-1, Math.min(1, dx / maxR));
+      const ny = Math.max(-1, Math.min(1, -dy / maxR)); // up = forward (+)
+      const sprint = dist >= maxR * 0.88 ? 1 : 0;
+      if (ready && Module._wasm_touch_move) {
+        Module.ccall("wasm_touch_move", null, ["number", "number", "number"], [ny, nx, sprint]);
+      }
+    }
+
+    function resetJoystick() {
+      joyPointerId = null;
+      joyKnob.style.transform = "translate(0px, 0px)";
+      if (ready && Module._wasm_touch_move) {
+        Module.ccall("wasm_touch_move", null, ["number", "number", "number"], [0, 0, 0]);
+      }
+    }
+
+    joyBase.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      joyPointerId = e.pointerId;
+      joyBase.setPointerCapture(e.pointerId);
+      updateJoystick(e.clientX, e.clientY);
+    });
+    joyBase.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== joyPointerId) return;
+      e.preventDefault();
+      updateJoystick(e.clientX, e.clientY);
+    });
+    joyBase.addEventListener("pointerup", (e) => {
+      if (e.pointerId === joyPointerId) resetJoystick();
+    });
+    joyBase.addEventListener("pointercancel", (e) => {
+      if (e.pointerId === joyPointerId) resetJoystick();
+    });
+
+    // ---- Swipe Look / Aim (right half) ----
+    const lookZone = document.getElementById("touch-look-zone");
+    let lookPointerId = null;
+    let lookLastX = 0;
+
+    lookZone.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      lookPointerId = e.pointerId;
+      lookLastX = e.clientX;
+      lookZone.setPointerCapture(e.pointerId);
+    });
+    lookZone.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== lookPointerId) return;
+      e.preventDefault();
+      const dx = (e.clientX - lookLastX) * 1.45;
+      lookLastX = e.clientX;
+      if (ready && Module._wasm_touch_turn) {
+        Module.ccall("wasm_touch_turn", null, ["number"], [dx]);
+      }
+    });
+    function endLook(e) {
+      if (e.pointerId === lookPointerId) lookPointerId = null;
+    }
+    lookZone.addEventListener("pointerup", endLook);
+    lookZone.addEventListener("pointercancel", endLook);
+
+    // ---- Fire button (hold) ----
+    const btnFire = document.getElementById("btn-touch-fire");
+    let firePointerId = null;
+    btnFire.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      firePointerId = e.pointerId;
+      btnFire.setPointerCapture(e.pointerId);
+      btnFire.classList.add("pressed");
+      if (ready && Module._wasm_touch_fire) {
+        Module.ccall("wasm_touch_fire", null, ["number"], [1]);
+      }
+    });
+    function endFire(e) {
+      if (e.pointerId !== firePointerId) return;
+      firePointerId = null;
+      btnFire.classList.remove("pressed");
+      if (ready && Module._wasm_touch_fire) {
+        Module.ccall("wasm_touch_fire", null, ["number"], [0]);
+      }
+    }
+    btnFire.addEventListener("pointerup", endFire);
+    btnFire.addEventListener("pointercancel", endFire);
+
+    // ---- One-shot action buttons (jump, reload, weapons, map, restart) ----
+    document.querySelectorAll("[data-action]").forEach((el) => {
+      const id = Number(el.getAttribute("data-action"));
+      el.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        el.classList.add("pressed");
+        if (ready && Module._wasm_touch_action) {
+          Module.ccall("wasm_touch_action", null, ["number"], [id]);
+        }
+      });
+      const release = () => el.classList.remove("pressed");
+      el.addEventListener("pointerup", release);
+      el.addEventListener("pointercancel", release);
+      el.addEventListener("pointerleave", release);
+    });
+
+    window.RafNet.setUiHooks({
+      onModeChanged(modeId) {
+        if (modeId === 1) {
+          showModal(true);
+        } else {
+          showModal(false);
+          canvas.focus();
+        }
+      },
+      onStatus(info) {
+        setNetStatus(info.status, info.state === 3);
+        if (info.room && info.role === 1) {
+          activeRoom = info.room;
+          roomCodeEl.textContent = info.room;
+          hostInfo.classList.remove("hidden");
+        }
+      },
+      onConnected() {
+        setTimeout(() => {
+          showModal(false);
+          canvas.focus();
+        }, 200);
+      },
+    });
+
+    selRes.addEventListener("change", applyResolution);
+    document.getElementById("btn-menu").addEventListener("click", () => {
+      if (!ready) return;
+      showModal(false);
+      Module.ccall("wasm_return_menu", null, [], []);
+      canvas.focus();
+    });
+    document.getElementById("btn-duel").addEventListener("click", () => {
+      if (!ready) return;
+      showModal(false);
+      Module.ccall("wasm_start_duel", null, [], []);
+      duelAiCount = 1;
+      btnNewAi.textContent = "+NEW AI (1/4)";
+      btnNewAi.disabled = false;
+      btnNewAi.classList.remove("hidden");
+      canvas.focus();
+    });
+    btnNewAi.addEventListener("click", () => {
+      if (!ready || !Module._wasm_add_duel_ai) return;
+      duelAiCount = Module.ccall("wasm_add_duel_ai", "number", [], []);
+      if (duelAiCount >= 4) {
+        btnNewAi.textContent = "MAX 4 AIS";
+        btnNewAi.disabled = true;
+      } else {
+        btnNewAi.textContent = "+NEW AI (" + duelAiCount + "/4)";
+        btnNewAi.disabled = false;
+      }
+      canvas.focus();
+    });
+    document.getElementById("btn-watch").addEventListener("click", () => {
+      if (!ready) return;
+      showModal(false);
+      Module.ccall("wasm_start_watch", null, [], []);
+      canvas.focus();
+    });
+    document.getElementById("btn-pve").addEventListener("click", () => {
+      if (!ready) return;
+      showModal(false);
+      Module.ccall("wasm_start_pve", null, [], []);
+      canvas.focus();
+    });
+    document.getElementById("btn-pvp").addEventListener("click", () => showModal(true));
+    document.getElementById("btn-close-modal").addEventListener("click", () => showModal(false));
+    document.getElementById("btn-host").addEventListener("click", startHost);
+    document.getElementById("btn-join").addEventListener("click", () => startJoin(joinInput.value));
+    joinInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") startJoin(joinInput.value);
+      e.stopPropagation();
+    });
+    document.getElementById("btn-copy-code").addEventListener("click", () => {
+      if (!activeRoom) return;
+      navigator.clipboard?.writeText(activeRoom);
+      setNetStatus("COPIED: " + activeRoom, false);
+    });
+    document.getElementById("btn-copy-link").addEventListener("click", () => {
+      if (!activeRoom) return;
+      navigator.clipboard?.writeText(inviteUrl(activeRoom));
+      setNetStatus("INVITE LINK COPIED", false);
+    });
+    syncTouchUi();
+
+    window.Module = {
+      canvas,
+      print: (txt) => console.log("[wasm]", txt),
+      printErr: (txt) => console.warn("[wasm]", txt),
+      setStatus: (txt) => {
+        if (txt) loadingStatus.textContent = txt;
+      },
+      onRuntimeInitialized() {
+        ready = true;
+        loadingEl.classList.add("hidden");
+        applyResolution();
+        syncTouchUi();
+        canvas.focus();
+        const roomParam = new URLSearchParams(window.location.search).get("room");
+        if (roomParam) {
+          joinInput.value = window.RafNet.normalizeCode(roomParam);
+          showModal(true);
+          setNetStatus("INVITE READY - CLICK JOIN", false);
+        }
+      },
+    };
+  </script>
+  <script async src="man_vs_tev1.js"></script>
+</body>
+</html>
